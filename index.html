@@ -245,7 +245,7 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const root = document.documentElement, body = document.body, book = $('#book'), sl = $('#sl'), sr = $('#sr'), mcol = $('#meas .col');
 const tick = () => new Promise(r => setTimeout(r));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const VER = 3; // version of the text reader; saved books read with an older version are read again
+const VER = 4; // version of the text reader; saved books read with an older version are read again
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const store = {
   get(k){try{return localStorage.getItem(k)}catch(e){return null}},
@@ -479,8 +479,34 @@ function pdfPages() {
 }
 
 // ---------- Read the words (and find the charts) in the PDF ----------
+async function looksScanned(doc) {
+  const O = pdfjsLib.OPS, N = doc.numPages, picks = [...new Set([Math.min(2, N), Math.ceil(N/2), Math.max(1, N - 1)])];
+  const mul = (m, n) => [m[0]*n[0] + m[1]*n[2], m[0]*n[1] + m[1]*n[3], m[2]*n[0] + m[3]*n[2], m[2]*n[1] + m[3]*n[3], m[4]*n[0] + m[5]*n[2] + n[4], m[4]*n[1] + m[5]*n[3] + n[5]];
+  let full = 0;
+  for (const i of picks) {
+    const pg = await doc.getPage(i), v = pg.getViewport({scale: 1}), ol = await pg.getOperatorList();
+    let m = [1, 0, 0, 1, 0, 0]; const st = []; let hit = false;
+    for (let k = 0; k < ol.fnArray.length && !hit; k++) {
+      const fn = ol.fnArray[k], a = ol.argsArray[k];
+      if (fn === O.save) st.push(m);
+      else if (fn === O.restore) m = st.pop() || [1, 0, 0, 1, 0, 0];
+      else if (fn === O.transform) m = mul(a, m);
+      else if (fn === O.paintFormXObjectBegin) { st.push(m); if (a && a[0]) m = mul(a[0], m); }
+      else if (fn === O.paintFormXObjectEnd) m = st.pop() || [1, 0, 0, 1, 0, 0];
+      else if (fn === O.paintImageXObject || fn === O.paintJpegXObject || fn === O.paintInlineImageXObject) {
+        if (Math.hypot(m[0], m[1]) > v.width*.8 && Math.hypot(m[2], m[3]) > v.height*.8) hit = true;
+      }
+    }
+    if (hit) full++;
+    pg.cleanup();
+  }
+  return full >= Math.ceil(picks.length/2);
+}
+
 async function extract(doc, prog) {
   const N = doc.numPages, raw = [], sizes = new Map();
+  // A scanned book is pictures of pages: don't look for charts in it (that would draw every big picture)
+  const scanned = await looksScanned(doc).catch(() => false);
   const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true});
   for (let p = 2; p <= N; p++) { // page 1 is shown as the cover picture
     const pg = await doc.getPage(p), v = pg.getViewport({scale: 1}), tc = await pg.getTextContent();
@@ -502,7 +528,7 @@ async function extract(doc, prog) {
     }
     // Charts and pictures: whatever ink is left on the page once the words are covered up
     const figs = [];
-    try {
+    if (!scanned) try {
       const sc = 160 / v.width, vp = pg.getViewport({scale: sc});
       cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
       cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
@@ -532,7 +558,11 @@ async function extract(doc, prog) {
     } catch (e) {}
     // words printed inside a chart (axis labels) belong to the chart
     const kept = lines.filter(l => l.t && !figs.some(f => l.y < f.top + 2 && l.y > f.bot - 2));
-    raw.push({p: p - 1, h: v.height, lines: kept, figs});
+    // a page that is mostly text with "pictures" everywhere is a scanned page: keep its words, not the picture
+    const cover = figs.reduce((a, f) => a + (f.box.y1 - f.box.y0), 0), chars = lines.reduce((a, l) => a + l.t.length, 0);
+    if (cover > .5 && chars > 400) figs.length = 0;
+    raw.push({p: p - 1, h: v.height, lines: figs.length ? kept : lines.filter(l => l.t), figs});
+    pg.cleanup();
     prog(p/N); await tick();
   }
   let bodySz = 10, best = 0;
@@ -744,8 +774,9 @@ async function renderTo(p, cv, rx, ry, rw, rh, k) {
   const vp = p.getViewport({scale: k, offsetX: -rx*k, offsetY: -ry*k});
   const tmp = document.createElement('canvas'); tmp.width = Math.max(1, Math.ceil(rw*k)); tmp.height = Math.max(1, Math.ceil(rh*k));
   const tc = tmp.getContext('2d'); tc.fillStyle = '#fff'; tc.fillRect(0, 0, tmp.width, tmp.height);
-  await p.render({canvasContext: tc, viewport: vp}).promise;
+  try { await p.render({canvasContext: tc, viewport: vp}).promise; } finally { p.cleanup(); }
   cv.width = tmp.width; cv.height = tmp.height; cv.getContext('2d').drawImage(tmp, 0, 0);
+  tmp.width = tmp.height = 0;
 }
 
 async function findCrop(doc) {
@@ -756,7 +787,7 @@ async function findCrop(doc) {
     const p = await doc.getPage(i + 1), v = p.getViewport({scale: 1}), vp = p.getViewport({scale: 240/v.width});
     const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
     const x = c.getContext('2d', {willReadFrequently: true}); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-    await p.render({canvasContext: x, viewport: vp}).promise;
+    await p.render({canvasContext: x, viewport: vp}).promise; p.cleanup();
     const d = x.getImageData(0, 0, c.width, c.height).data;
     let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
     for (let y = 0; y < c.height; y++) for (let xx = 0; xx < c.width; xx++) {
@@ -782,10 +813,11 @@ async function openFile(file, cache) {
   $('#load').classList.remove('soft'); $('#load').classList.add('on'); $('#loadt').textContent = 'Opening ' + file.name + '…';
   const limit = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
   try {
-    const bytes = new Uint8Array(await limit(file.arrayBuffer(), 30000));
+    const bytes = cache && cache.data instanceof ArrayBuffer && cache.data.byteLength ? new Uint8Array(cache.data) : new Uint8Array(await limit(file.arrayBuffer(), 30000));
     const doc = await limit(pdfjsLib.getDocument({data: bytes}).promise, 45000);
     const v = (await doc.getPage(1)).getViewport({scale: 1});
     const k = 'paper:' + file.name + ':' + file.size;
+    store.set('paper:opening', k);
     let words, chs;
     if (cache && cache.ver === VER) { words = cache.blocks; chs = cache.chapters || []; }
     else {
@@ -808,11 +840,13 @@ async function openFile(file, cache) {
     store.set('paper:last', key);
     await rebuild(pos);
     if (my === openSeq) { opening = 0; $('#load').classList.remove('on', 'soft'); }
+    store.set('paper:opening', '');
     poke();
     shelve(file, doc, k, words, chs, cache).catch(() => {});
     findCrop(doc).then(c => { if (pdf !== doc || !c) return; crop = c; if (!textView() && fill) { done = done.map(() => 0); paint(cur); } }).catch(() => {});
     return true;
   } catch (e) {
+    store.set('paper:opening', '');
     if (my === openSeq) {
       opening = 0;
       flash(e && e.name === 'PasswordException' ? 'This PDF is locked with a password.' : e && e.message === 'timeout' ? 'This PDF took too long to open. Please try again.' : 'This PDF could not be opened.');
@@ -832,12 +866,17 @@ async function shelve(file, doc, k, words, chs, cache) {
     cover = c.toDataURL('image/jpeg', .72);
   }
   await idb.put('meta', {key: k, name: file.name, size: file.size, cover, last: Date.now()});
-  if (!cache || cache.ver !== VER || !(cache.data instanceof ArrayBuffer)) await idb.put('files', {key: k, name: file.name, data: await file.arrayBuffer(), blocks: words, chapters: chs, ver: VER});
+  if (!cache || cache.ver !== VER || !(cache.data instanceof ArrayBuffer)) {
+    const data = cache && cache.data instanceof ArrayBuffer ? null : await file.arrayBuffer();
+    if (data) await idb.put('files', {key: k, name: file.name, data, blocks: words, chapters: chs, ver: VER});
+    else { const old = await idb.get('files', k); if (old) await idb.put('files', {...old, blocks: words, chapters: chs, ver: VER}); }
+  }
 }
 async function openShelved(k) {
   const f = await idb.get('files', k).catch(() => null);
   if (!f) { flash('This book is no longer saved. Please add it again.'); return false; }
-  const file = new File([f.data], f.name, {type: 'application/pdf'});
+  const size = f.data instanceof ArrayBuffer ? f.data.byteLength : f.data.size;
+  const file = f.data instanceof ArrayBuffer ? {name: f.name, size, type: 'application/pdf'} : new File([f.data], f.name, {type: 'application/pdf'});
   const ok = await openFile(file, f);
   if (!ok && !opening && store.get('paper:last') === k) store.set('paper:last', '');
   return ok;
@@ -1127,7 +1166,8 @@ try { Object.values(FONTS).forEach(f => { if (document.fonts.check(`400 18px ${f
   if (!window.St) { flash('The page-turn engine could not load. Check your connection and reload.'); return; }
   bms = store.json(key + ':bm', []); hls = store.json(key + ':hl', []);
   chapters = await findChapters(null, SAMPLE);
-  const last = store.get('paper:last');
+  let last = store.get('paper:last');
+  if (last && store.get('paper:opening') === last) { store.set('paper:opening', ''); store.set('paper:last', ''); last = ''; setTimeout(() => flash('The last book could not finish opening. Open it again from the shelf.'), 800); }
   if (last) { try { const f = await idb.get('files', last); if (f && await openShelved(last)) return; } catch (e) {} if (pdf) return; }
   await rebuild(store.json(key, {s: 0, b: -1, w: 0}));
   setView(); poke();
