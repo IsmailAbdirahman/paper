@@ -22,7 +22,7 @@
 html,body{height:100%}
 body{margin:0;overflow:hidden;color:var(--ui);font:15px/1.4 Figtree,system-ui,sans-serif;background:radial-gradient(ellipse 75% 70% at 50% 42%,#6a4a31 0%,var(--desk) 48%,var(--desk2) 100%);-webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.35;background:repeating-linear-gradient(91deg,rgba(0,0,0,.12) 0 2px,transparent 2px 9px,rgba(255,220,170,.05) 9px 11px,transparent 11px 23px)}
-button,label.btn{font:600 14px/1 Figtree,system-ui,sans-serif;color:var(--ui);background:rgba(20,12,7,.72);border:1px solid rgba(255,235,205,.18);border-radius:999px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+button,label.btn{font:600 14px/1 Figtree,system-ui,sans-serif;color:var(--ui);background:rgba(20,12,7,.86);border:1px solid rgba(255,235,205,.18);border-radius:999px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px}
 button:hover,label.btn:hover{background:rgba(40,24,14,.88)}
 button:disabled{opacity:.35;cursor:default}
 input,textarea{-webkit-user-select:text;user-select:text;font:16px Figtree,system-ui,sans-serif}
@@ -79,7 +79,7 @@ button[aria-pressed=true] .fillme{fill:currentColor}
 <div id="hlbar" role="status"><span id="hlmsg">Tap the first word</span><button id="hldone">Done</button></div>
 
 <style>
-#panel{position:fixed;z-index:25;right:calc(12px + env(safe-area-inset-right));top:calc(64px + env(safe-area-inset-top));width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 90px - env(safe-area-inset-top));padding:16px;border-radius:18px;background:rgba(24,15,9,.95);border:1px solid rgba(255,235,205,.16);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 18px 40px rgba(0,0,0,.45);display:grid;gap:13px;transition:opacity .3s}
+#panel{position:fixed;z-index:25;right:calc(12px + env(safe-area-inset-right));top:calc(64px + env(safe-area-inset-top));width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 90px - env(safe-area-inset-top));padding:16px;border-radius:18px;background:rgba(24,15,9,.97);border:1px solid rgba(255,235,205,.16);box-shadow:0 18px 40px rgba(0,0,0,.45);display:grid;gap:13px;transition:opacity .3s}
 #panel[hidden]{display:none}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600}
 .seg{display:flex;gap:3px;padding:3px;border-radius:999px;background:rgba(255,235,205,.08)}
@@ -108,7 +108,7 @@ main{position:fixed;inset:0;display:grid;place-items:center;padding:env(safe-are
 #book{position:relative}
 .blk{position:relative;z-index:2}
 .pg{overflow:hidden;isolation:isolate;background-color:var(--paper);background-image:var(--grain);background-size:256px;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.28)}
-.pg>canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;height:100%;mix-blend-mode:multiply;opacity:.94}
+.pg>canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;height:100%;mix-blend-mode:multiply}
 .pg .sh{position:absolute;inset:0;pointer-events:none;z-index:3}
 .pg.--left .sh{background:linear-gradient(to left,rgba(70,45,20,.3),rgba(70,45,20,.1) 2.5%,rgba(70,45,20,.03) 9%,transparent 16%),radial-gradient(ellipse 90% 70% at 70% 30%,rgba(255,246,225,.1),transparent 70%)}
 .pg.--right .sh{background:linear-gradient(to right,rgba(70,45,20,.3),rgba(70,45,20,.1) 2.5%,rgba(70,45,20,.03) 9%,transparent 16%),radial-gradient(ellipse 90% 70% at 30% 30%,rgba(255,246,225,.1),transparent 70%)}
@@ -150,13 +150,16 @@ main{position:fixed;inset:0;display:grid;place-items:center;padding:env(safe-are
 .cover p{font:400 calc(var(--pw)*.04)/1.45 Literata,serif;margin:0;opacity:.85;font-style:italic}
 #load{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:rgba(15,9,5,.65);font:600 17px Figtree,sans-serif;text-align:center;padding:20px}
 #load.on{display:grid}
+#load.soft{background:none;pointer-events:none;align-items:end;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+#load.soft #loadt{background:rgba(20,12,7,.9);padding:12px 18px;border-radius:999px;font-size:15px}
+#vp{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100svh;visibility:hidden;pointer-events:none}
 #drop{position:fixed;inset:12px;z-index:70;display:none;place-items:center;border:2px dashed rgba(255,230,200,.6);border-radius:18px;background:rgba(20,12,7,.6);font:600 22px Literata,serif}
 #drop.on{display:grid}
 </style>
 <main><div id="book"><div class="stack" id="sl"></div><div class="stack" id="sr"></div></div></main>
 <div id="warm-ov"></div>
 <div id="meas" class="pg rf" aria-hidden="true"><div class="col"></div></div>
-<div id="sa"></div>
+<div id="sa"></div><div id="vp"></div>
 <div id="load" role="status"><span id="loadt">Opening…</span></div>
 <div id="drop">Drop your PDF to read it</div>
 
@@ -233,7 +236,7 @@ main{position:fixed;inset:0;display:grid;place-items:center;padding:env(safe-are
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
+<script src="page-flip.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -302,7 +305,7 @@ const FONTS = {lit: 'Literata', src: '"Source Serif 4"', atk: '"Atkinson Hyperle
 const LHS = {t: 1.42, n: 1.58, l: 1.8}, MGS = {n: .05, m: .085, w: .13};
 
 // ---------- State ----------
-let pf = null, pages = [], meta = [], pitems = [], n = 0, mode = 'l', pW = 0, pH = 0, cur = 0;
+let opening = 0, openSeq = 0, pf = null, pages = [], meta = [], pitems = [], n = 0, mode = 'l', pW = 0, pH = 0, cur = 0;
 let over = false, fill = false, crop = null, pdf = null, pdfAspect = .7, done = [], queue = Promise.resolve(), job = 0;
 let blocks = SAMPLE, chapters = [], chPages = [], key = 'paper:sample', bms = [], hls = [];
 let view = store.get('paper:view') === 'page' ? 'page' : 'text';
@@ -317,7 +320,7 @@ const hasText = () => blocks && blocks.some(b => b.t);
 function phone() { return Math.min(innerWidth, innerHeight) < 500; }
 
 function fit() {
-  const vv = window.visualViewport, W = vv ? vv.width : innerWidth, H = vv ? vv.height : innerHeight;
+  const vr = $('#vp').getBoundingClientRect(), W = vr.width || innerWidth, H = vr.height || innerHeight;
   const cs = getComputedStyle($('#sa')), sa = k => parseFloat(cs['padding' + k]) || 0;
   const st = sa('Top'), sb = sa('Bottom'), aw = W - sa('Left') - sa('Right') - (phone() ? 8 : 70);
   const aspect = textView() ? .68 : pdfAspect;
@@ -443,7 +446,13 @@ function fillCol(i) {
   const old = new Map([...col.querySelectorAll('figure')].map(f => [f.dataset.b, f]));
   col.replaceChildren(...items.map(it => itemEl(it, old)));
 }
-function refreshNear() { if (!textView()) return; for (let j = cur - 2; j <= cur + 3; j++) if (j > 0 && j < n) fillCol(j); }
+function refreshNear() { if (!textView()) return; for (let j = cur - 3; j <= cur + 4; j++) if (j > 0 && j < n) fillCol(j); }
+const filled = new Set();
+function fillNear(i) {
+  if (!textView()) return;
+  for (let j = Math.max(1, i - 3); j <= Math.min(n - 1, i + 4); j++) if (!filled.has(pages[j])) { fillCol(j); filled.add(pages[j]); }
+  for (const pg of [...filled]) { const j = pages.indexOf(pg); if (j < 0) { filled.delete(pg); continue; } if (j < i - 8 || j > i + 10) { pg.querySelector('.col').textContent = ''; filled.delete(pg); } }
+}
 
 function textPages(tp) {
   const els = [], total = tp.length;
@@ -456,7 +465,6 @@ function textPages(tp) {
     els.push(d); meta.push({b: t.b, w: t.w, s: t.s, words: t.words}); pitems.push(t.items);
   });
   pages = els;
-  for (let i = 1; i < els.length; i++) fillCol(i);
   return els;
 }
 function pdfPages() {
@@ -523,7 +531,7 @@ async function extract(doc, prog) {
     // words printed inside a chart (axis labels) belong to the chart
     const kept = lines.filter(l => l.t && !figs.some(f => l.y < f.top + 2 && l.y > f.bot - 2));
     raw.push({p: p - 1, h: v.height, lines: kept, figs});
-    if (p % 5 === 0) { prog(p/N); await tick(); }
+    prog(p/N); await tick();
   }
   let bodySz = 10, best = 0;
   for (const [k, c] of sizes) if (c > best) { best = c; bodySz = k/2; }
@@ -634,12 +642,12 @@ async function rebuild(pos) {
   fit();
   if (textView()) {
     const slow = blocks.length > 60;
-    const show = f => { if (slow) { $('#load').classList.add('on'); $('#loadt').textContent = `Setting the pages… ${Math.round(f*100)}%`; } };
+    const show = f => { if (slow && !opening) { $('#load').classList.add('on', 'soft'); $('#loadt').textContent = `Setting the pages… ${Math.round(f*100)}%`; } };
     show(0);
     const tp = await paginate(my, show);
     if (!tp || my !== job) return;
     textPages(tp);
-    $('#load').classList.remove('on');
+    if (!opening) $('#load').classList.remove('on', 'soft');
   } else pages = pdfPages();
   n = pages.length; done = new Array(n).fill(0); queue = Promise.resolve();
   chPages = chapters.map(chapterPage);
@@ -657,6 +665,7 @@ function turned(i) {
   }
   lastTurn = {i, t: now};
   cur = i;
+  fillNear(i);
   let txt;
   if (textView()) {
     const tot = n - 1;
@@ -763,45 +772,53 @@ async function findCrop(doc) {
 
 // ---------- Opening a book ----------
 async function openFile(file, cache) {
-  if (!file) return;
-  if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) { flash('That file is not a PDF.'); return; }
-  if (!window.pdfjsLib) { flash('The PDF reader could not load. Check your connection and reload.'); return; }
-  const my = ++job;
+  if (!file) return false;
+  if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) { flash('That file is not a PDF.'); return false; }
+  if (!window.pdfjsLib) { flash('The PDF reader could not load. Check your connection and reload.'); return false; }
+  const my = ++openSeq; opening = my;
   closeAll(); setHl(false, true);
-  $('#load').classList.add('on'); $('#loadt').textContent = 'Opening ' + file.name + '…';
+  $('#load').classList.remove('soft'); $('#load').classList.add('on'); $('#loadt').textContent = 'Opening ' + file.name + '…';
+  const limit = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
   try {
-    const doc = await pdfjsLib.getDocument({data: new Uint8Array(await file.arrayBuffer())}).promise;
+    const bytes = new Uint8Array(await limit(file.arrayBuffer(), 30000));
+    const doc = await limit(pdfjsLib.getDocument({data: bytes}).promise, 45000);
     const v = (await doc.getPage(1)).getViewport({scale: 1});
     const k = 'paper:' + file.name + ':' + file.size;
     let words, chs;
     if (cache && cache.ver === VER) { words = cache.blocks; chs = cache.chapters || []; }
     else {
-      words = await extract(doc, f => { if (my === job) $('#loadt').textContent = `Reading the book… ${Math.round(f*100)}%`; });
+      words = await extract(doc, f => { if (my === openSeq) $('#loadt').textContent = `Reading the book… ${Math.round(f*100)}%`; });
       chs = await findChapters(doc, words);
     }
-    if (my !== job) return;
+    if (my !== openSeq) { doc.destroy(); return false; }
     if (pdf) pdf.destroy();
     pdf = doc; pdfAspect = v.width / v.height; crop = null;
     blocks = words || []; chapters = chs; key = k;
     bms = store.json(key + ':bm', []); hls = store.json(key + ':hl', []);
     $('#name').textContent = file.name;
     $$('.seg [data-v]').forEach(b => b.disabled = false);
-    if (!words) { view = 'page'; setView(); $('#vnote').textContent = 'This PDF is a scan, so its words cannot be read out. It is shown as its original pages.'; $$('.seg [data-v=text]')[0].disabled = true; }
+    if (!words) { view = 'page'; $('#vnote').textContent = 'This PDF is a scan, so its words cannot be read out. It is shown as its original pages.'; $$('.seg [data-v=text]')[0].disabled = true; }
     else $('#vnote').textContent = 'Text view lays the words out fresh like an e-reader, with the book\'s charts in place. Page view shows the original PDF pages.';
     setView();
     let pos = {s: 0, b: -1, w: 0};
     const sv = store.json(key, null); if (typeof sv === 'number') pos = {s: sv}; else if (sv) pos = sv;
-    $('#load').classList.remove('on');
+    $('#loadt').textContent = 'Setting the pages…';
     store.set('paper:last', key);
     await rebuild(pos);
+    if (my === openSeq) { opening = 0; $('#load').classList.remove('on', 'soft'); }
     poke();
     shelve(file, doc, k, words, chs, cache).catch(() => {});
     findCrop(doc).then(c => { if (pdf !== doc || !c) return; crop = c; if (!textView() && fill) { done = done.map(() => 0); paint(cur); } }).catch(() => {});
+    return true;
   } catch (e) {
-    flash(e && e.name === 'PasswordException' ? 'This PDF is locked with a password.' : 'This PDF could not be opened.');
+    if (my === openSeq) {
+      opening = 0;
+      flash(e && e.name === 'PasswordException' ? 'This PDF is locked with a password.' : e && e.message === 'timeout' ? 'This PDF took too long to open. Please try again.' : 'This PDF could not be opened.');
+    }
+    return false;
   }
 }
-function flash(t) { $('#load').classList.add('on'); $('#loadt').textContent = t; setTimeout(() => $('#load').classList.remove('on'), 2800); }
+function flash(t) { $('#load').classList.remove('soft'); $('#load').classList.add('on'); $('#loadt').textContent = t; setTimeout(() => { if (!opening) $('#load').classList.remove('on'); }, 2800); }
 
 // Put the book on the shelf (with its words read out, so it opens fast next time)
 async function shelve(file, doc, k, words, chs, cache) {
@@ -813,13 +830,15 @@ async function shelve(file, doc, k, words, chs, cache) {
     cover = c.toDataURL('image/jpeg', .72);
   }
   await idb.put('meta', {key: k, name: file.name, size: file.size, cover, last: Date.now()});
-  if (!cache || cache.ver !== VER) await idb.put('files', {key: k, name: file.name, data: file, blocks: words, chapters: chs, ver: VER});
+  if (!cache || cache.ver !== VER || !(cache.data instanceof ArrayBuffer)) await idb.put('files', {key: k, name: file.name, data: await file.arrayBuffer(), blocks: words, chapters: chs, ver: VER});
 }
 async function openShelved(k) {
-  const f = await idb.get('files', k);
-  if (!f) { flash('This book is no longer saved. Please add it again.'); return; }
-  const file = f.data instanceof File ? f.data : new File([f.data], f.name, {type: 'application/pdf'});
-  await openFile(file, f);
+  const f = await idb.get('files', k).catch(() => null);
+  if (!f) { flash('This book is no longer saved. Please add it again.'); return false; }
+  const file = new File([f.data], f.name, {type: 'application/pdf'});
+  const ok = await openFile(file, f);
+  if (!ok && !opening && store.get('paper:last') === k) store.set('paper:last', '');
+  return ok;
 }
 
 // ---------- Paper rustle ----------
@@ -846,7 +865,7 @@ const press = (sel, test) => $$(sel).forEach(b => b.setAttribute('aria-pressed',
 function setView() { press('.seg [data-v]', b => b.dataset.v === view); const tv = textView(); ['#small', '#big'].forEach(s => $(s).disabled = !tv); $$('#fonts button, #lhs button, #mgs button').forEach(b => b.disabled = !tv); $('#hlb').disabled = !tv || !hasText(); }
 function setTone(t) { body.classList.toggle('night', t === 'night'); if (t !== 'night') root.style.setProperty('--paper', t); press('#tones button', b => b.dataset.t === t); }
 function setSound() { $('#snd').setAttribute('aria-pressed', sound); $('#snd').textContent = sound ? 'On' : 'Off'; }
-function setWarm(v) { $('#warm-ov').style.opacity = (v/100*.34).toFixed(3); $('#warm').value = v; }
+function setWarm(v) { const o = $('#warm-ov'); o.style.opacity = (v/100*.34).toFixed(3); o.style.display = v > 0 ? 'block' : 'none'; $('#warm').value = v; }
 function setText() { press('#fonts button', b => b.dataset.f === font); press('#lhs button', b => b.dataset.l === lh); press('#mgs button', b => b.dataset.m === mg); }
 $('#aa').addEventListener('click', e => { e.stopPropagation(); panel.hidden = !panel.hidden; $('#aa').setAttribute('aria-expanded', !panel.hidden); poke(); });
 addEventListener('pointerdown', e => { if (!panel.hidden && !panel.contains(e.target) && !$('#aa').contains(e.target)) { panel.hidden = true; $('#aa').setAttribute('aria-expanded', false); } }, true);
@@ -1092,7 +1111,6 @@ let rz = 0;
 const onRz = () => { clearTimeout(rz); rz = setTimeout(() => { const pos = here(); if (fit() && pf) rebuild(pos); }, 200); };
 addEventListener('resize', onRz);
 addEventListener('orientationchange', onRz);
-if (window.visualViewport) visualViewport.addEventListener('resize', onRz);
 
 // If the book font arrives late, lay the pages out again so no line is cut off
 const fontOK = {};
@@ -1108,7 +1126,7 @@ try { Object.values(FONTS).forEach(f => { if (document.fonts.check(`400 18px ${f
   bms = store.json(key + ':bm', []); hls = store.json(key + ':hl', []);
   chapters = await findChapters(null, SAMPLE);
   const last = store.get('paper:last');
-  if (last) { try { const f = await idb.get('files', last); if (f) { await openShelved(last); return; } } catch (e) {} }
+  if (last) { try { const f = await idb.get('files', last); if (f && await openShelved(last)) return; } catch (e) {} if (pdf) return; }
   await rebuild(store.json(key, {s: 0, b: -1, w: 0}));
   setView(); poke();
 })();
