@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="darkreader-lock">
+<meta name="paper-build" content="2026-12-14.4">
 <meta name="color-scheme" content="only light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,6 +16,17 @@
 <link rel="manifest" href="manifest.json">
 <title>Paper — PDF reader</title>
 <meta name="claude:search" content="A Kindle-style PDF reader that lays the words of any PDF out again on clean paper pages, with page curl, font and size choices, night mode and warm light. You keep books on a shelf, jump by chapter, search, bookmark pages, highlight passages with notes, and see the book's charts inside the text. Like an e-reader, Kindle or Apple Books for PDFs.">
+<script>
+(async () => {
+  if (!/github\.io$/.test(location.hostname)) return;
+  try {
+    const mine = document.querySelector('meta[name=paper-build]').content;
+    const t = await (await fetch('./index.html?check=' + Date.now(), {cache: 'no-store'})).text();
+    const m = t.match(/name="paper-build" content="([^"]+)"/);
+    if (m && m[1] !== mine && sessionStorage.getItem('paper:went') !== m[1]) { sessionStorage.setItem('paper:went', m[1]); location.replace('./?v=' + m[1]); }
+  } catch (e) {}
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Atkinson+Hyperlegible:wght@400;700&family=Figtree:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -102,6 +114,7 @@ button[aria-pressed=true] .fillme{fill:currentColor}
   <div class="row"><span>Paper</span><div class="seg" id="tones"><button data-t="#fbf8f1">White</button><button data-t="#f6f0e2">Book</button><button data-t="#ece0c4">Old</button><button data-t="night">Night</button></div></div>
   <div class="row"><label for="warm">Warm light</label><input type="range" id="warm" min="0" max="100" value="0"></div>
   <div class="row"><span>Page sound</span><div class="seg"><button id="snd" aria-pressed="true">On</button></div></div>
+  <p class="note">Paper version 2026-12-14.4</p>
   <p class="note" id="vnote">Text view lays the words out fresh like an e-reader, with the book's charts in place. Page view shows the original PDF pages.</p>
 </div>
 
@@ -238,7 +251,7 @@ main{position:fixed;inset:0;display:grid;place-items:center;padding:env(safe-are
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="page-flip.js"></script>
+<script src="page-flip.js?v=2026-12-14.4"></script>
 <script>
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -684,6 +697,7 @@ async function rebuild(pos) {
   n = pages.length; done = new Array(n).fill(0); queue = Promise.resolve();
   chPages = chapters.map(chapterPage);
   build(indexFor(pos));
+  ensureCrop();
 }
 function visible(i) { const land = pf && pf.getOrientation() === 'landscape'; if (land && i > 0) { const l = i % 2 ? i : i - 1; return l + 1 < n ? [l, l + 1] : [l]; } return [i]; }
 
@@ -779,6 +793,12 @@ async function renderTo(p, cv, rx, ry, rw, rh, k) {
   tmp.width = tmp.height = 0;
 }
 
+let cropFor = null;
+function ensureCrop() {
+  const doc = pdf; if (!doc || textView() || !fill || cropFor === doc) return;
+  cropFor = doc;
+  findCrop(doc).then(c => { if (pdf !== doc || !c) return; crop = c; if (!textView() && fill) { done = done.map(() => 0); paint(cur); } }).catch(() => {});
+}
 async function findCrop(doc) {
   const m = Math.min(10, doc.numPages), seen = new Set(); let box = null;
   for (let k = 0; k < m; k++) {
@@ -843,7 +863,7 @@ async function openFile(file, cache) {
     store.set('paper:opening', '');
     poke();
     shelve(file, doc, k, words, chs, cache).catch(() => {});
-    findCrop(doc).then(c => { if (pdf !== doc || !c) return; crop = c; if (!textView() && fill) { done = done.map(() => 0); paint(cur); } }).catch(() => {});
+    ensureCrop();
     return true;
   } catch (e) {
     store.set('paper:opening', '');
