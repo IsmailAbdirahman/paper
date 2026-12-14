@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="darkreader-lock">
-<meta name="paper-build" content="2026-12-14.4">
+<meta name="paper-build" content="2026-12-14.5">
 <meta name="color-scheme" content="only light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -114,7 +114,7 @@ button[aria-pressed=true] .fillme{fill:currentColor}
   <div class="row"><span>Paper</span><div class="seg" id="tones"><button data-t="#fbf8f1">White</button><button data-t="#f6f0e2">Book</button><button data-t="#ece0c4">Old</button><button data-t="night">Night</button></div></div>
   <div class="row"><label for="warm">Warm light</label><input type="range" id="warm" min="0" max="100" value="0"></div>
   <div class="row"><span>Page sound</span><div class="seg"><button id="snd" aria-pressed="true">On</button></div></div>
-  <p class="note">Paper version 2026-12-14.4</p>
+  <p class="note">Paper version 2026-12-14.5</p>
   <p class="note" id="vnote">Text view lays the words out fresh like an e-reader, with the book's charts in place. Page view shows the original PDF pages.</p>
 </div>
 
@@ -251,14 +251,14 @@ main{position:fixed;inset:0;display:grid;place-items:center;padding:env(safe-are
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="page-flip.js?v=2026-12-14.4"></script>
+<script src="page-flip.js?v=2026-12-14.5"></script>
 <script>
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const root = document.documentElement, body = document.body, book = $('#book'), sl = $('#sl'), sr = $('#sr'), mcol = $('#meas .col');
 const tick = () => new Promise(r => setTimeout(r));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const VER = 4; // version of the text reader; saved books read with an older version are read again
+const VER = 5; // version of the text reader; saved books read with an older version are read again
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const store = {
   get(k){try{return localStorage.getItem(k)}catch(e){return null}},
@@ -516,10 +516,12 @@ async function looksScanned(doc) {
   return full >= Math.ceil(picks.length/2);
 }
 
+let lastScanned = false;
 async function extract(doc, prog) {
   const N = doc.numPages, raw = [], sizes = new Map();
   // A scanned book is pictures of pages: don't look for charts in it (that would draw every big picture)
   const scanned = await looksScanned(doc).catch(() => false);
+  lastScanned = scanned;
   const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true});
   for (let p = 2; p <= N; p++) { // page 1 is shown as the cover picture
     const pg = await doc.getPage(p), v = pg.getViewport({scale: 1}), tc = await pg.getTextContent();
@@ -574,7 +576,9 @@ async function extract(doc, prog) {
     // a page that is mostly text with "pictures" everywhere is a scanned page: keep its words, not the picture
     const cover = figs.reduce((a, f) => a + (f.box.y1 - f.box.y0), 0), chars = lines.reduce((a, l) => a + l.t.length, 0);
     if (cover > .5 && chars > 400) figs.length = 0;
-    raw.push({p: p - 1, h: v.height, lines: figs.length ? kept : lines.filter(l => l.t), figs});
+    // in a scanned book, a page with few words is a photo page: show the whole page as a picture
+    if (scanned && chars < 250) figs.push({box: {x0: 0, y0: 0, x1: 1, y1: 1}, top: v.height + 1, bot: -1, ar: v.height/v.width});
+    raw.push({p: p - 1, h: v.height, lines: figs.length ? lines.filter(l => l.t && !figs.some(f => l.y < f.top + 2 && l.y > f.bot - 2)) : lines.filter(l => l.t), figs});
     pg.cleanup();
     prog(p/N); await tick();
   }
@@ -838,11 +842,11 @@ async function openFile(file, cache) {
     const v = (await doc.getPage(1)).getViewport({scale: 1});
     const k = 'paper:' + file.name + ':' + file.size;
     store.set('paper:opening', k);
-    let words, chs;
-    if (cache && cache.ver === VER) { words = cache.blocks; chs = cache.chapters || []; }
+    let words, chs, scanned = false;
+    if (cache && cache.ver === VER) { words = cache.blocks; chs = cache.chapters || []; scanned = !!cache.scanned; }
     else {
       words = await extract(doc, f => { if (my === openSeq) $('#loadt').textContent = `Reading the book… ${Math.round(f*100)}%`; });
-      chs = await findChapters(doc, words);
+      chs = await findChapters(doc, words); scanned = lastScanned;
     }
     if (my !== openSeq) { doc.destroy(); return false; }
     if (pdf) pdf.destroy();
@@ -862,7 +866,7 @@ async function openFile(file, cache) {
     if (my === openSeq) { opening = 0; $('#load').classList.remove('on', 'soft'); }
     store.set('paper:opening', '');
     poke();
-    shelve(file, doc, k, words, chs, cache).catch(() => {});
+    shelve(file, doc, k, words, chs, cache, scanned).catch(() => {});
     ensureCrop();
     return true;
   } catch (e) {
@@ -877,7 +881,7 @@ async function openFile(file, cache) {
 function flash(t) { $('#load').classList.remove('soft'); $('#load').classList.add('on'); $('#loadt').textContent = t; setTimeout(() => { if (!opening) $('#load').classList.remove('on'); }, 2800); }
 
 // Put the book on the shelf (with its words read out, so it opens fast next time)
-async function shelve(file, doc, k, words, chs, cache) {
+async function shelve(file, doc, k, words, chs, cache, scanned) {
   const m = await idb.get('meta', k).catch(() => null);
   let cover = m && m.cover;
   if (!cover) {
@@ -888,8 +892,8 @@ async function shelve(file, doc, k, words, chs, cache) {
   await idb.put('meta', {key: k, name: file.name, size: file.size, cover, last: Date.now()});
   if (!cache || cache.ver !== VER || !(cache.data instanceof ArrayBuffer)) {
     const data = cache && cache.data instanceof ArrayBuffer ? null : await file.arrayBuffer();
-    if (data) await idb.put('files', {key: k, name: file.name, data, blocks: words, chapters: chs, ver: VER});
-    else { const old = await idb.get('files', k); if (old) await idb.put('files', {...old, blocks: words, chapters: chs, ver: VER}); }
+    if (data) await idb.put('files', {key: k, name: file.name, data, blocks: words, chapters: chs, scanned, ver: VER});
+    else { const old = await idb.get('files', k); if (old) await idb.put('files', {...old, blocks: words, chapters: chs, scanned, ver: VER}); }
   }
 }
 async function openShelved(k) {
