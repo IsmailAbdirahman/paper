@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="darkreader-lock">
-<meta name="paper-build" content="2026-12-15.5">
+<meta name="paper-build" content="2026-12-15.7">
 <meta name="color-scheme" content="only light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -115,7 +115,7 @@ button[aria-pressed=true] .fillme{fill:currentColor}
   <div class="row"><span>Paper</span><div class="seg" id="tones"><button data-t="#fbf8f1">White</button><button data-t="#f6f0e2">Book</button><button data-t="#ece0c4">Old</button><button data-t="night">Night</button></div></div>
   <div class="row"><label for="warm">Warm light</label><input type="range" id="warm" min="0" max="100" value="0"></div>
   <div class="row"><span>Page sound</span><div class="seg"><button id="snd" aria-pressed="true">On</button></div></div>
-  <p class="note">Paper version 2026-12-15.5</p>
+  <p class="note">Paper version 2026-12-15.7</p>
   <p class="note" id="vnote">Text view lays the words out fresh like an e-reader, with the book's charts in place. Page view shows the original PDF pages.</p>
 </div>
 
@@ -165,6 +165,7 @@ main{transform-origin:0 0}
 .cover{position:absolute;inset:0;background:var(--cloth) radial-gradient(ellipse at 35% 25%,rgba(255,255,255,.12),transparent 60%);color:#f4e6c8;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:12%}
 .cover::after{content:"";position:absolute;inset:5%;border:1px solid rgba(244,230,200,.45);pointer-events:none}
 .cover h1{font:600 calc(var(--pw)*.13)/1 Literata,serif;margin:0 0 .3em;letter-spacing:-.02em}
+.cover h1.long{font-size:calc(var(--pw)*.075);line-height:1.15;text-wrap:balance}
 .cover p{font:400 calc(var(--pw)*.04)/1.45 Literata,serif;margin:0;opacity:.85;font-style:italic}
 #load{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:rgba(15,9,5,.65);font:600 17px Figtree,sans-serif;text-align:center;padding:20px}
 #load.on{display:grid}
@@ -267,14 +268,14 @@ main{transform-origin:0 0}
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="page-flip.js?v=2026-12-15.5"></script>
+<script src="page-flip.js?v=2026-12-15.7"></script>
 <script>
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const root = document.documentElement, body = document.body, book = $('#book'), sl = $('#sl'), sr = $('#sr'), mcol = $('#meas .col');
 const tick = () => new Promise(r => setTimeout(r));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const VER = 8; // version of the text reader; saved books read with an older version are read again
+const VER = 10; // version of the text reader; saved books read with an older version are read again
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const store = {
   get(k){try{return localStorage.getItem(k)}catch(e){return null}},
@@ -338,7 +339,7 @@ const LHS = {t: 1.42, n: 1.58, l: 1.8}, MGS = {n: .05, m: .085, w: .13};
 // ---------- State ----------
 let opening = 0, openSeq = 0, pf = null, pages = [], meta = [], pitems = [], n = 0, mode = 'l', pW = 0, pH = 0, cur = 0;
 let over = false, fill = false, crop = null, pdf = null, pdfAspect = .7, done = [], queue = Promise.resolve(), job = 0;
-let blocks = SAMPLE, chapters = [], chPages = [], key = 'paper:sample', bms = [], hls = [];
+let bookTitle = '', blocks = SAMPLE, chapters = [], chPages = [], key = 'paper:sample', bms = [], hls = [];
 let view = store.get('paper:view') === 'page' ? 'page' : 'text';
 let lvl = store.get('paper:lvl') === null ? 2 : Math.min(6, Math.max(0, +store.get('paper:lvl') || 0));
 let font = FONTS[store.get('paper:font')] ? store.get('paper:font') : 'lit';
@@ -489,7 +490,9 @@ function fillNear(i) {
 function textPages(tp) {
   const els = [], total = tp.length;
   const cov = document.createElement('div'); cov.className = 'pg cv';
-  cov.innerHTML = (pdf ? '<canvas></canvas>' : SAMPLE_COVER) + '<div class="sh"></div><div class="rb"></div>';
+  const titled = pdf && blocks.some(b => b.src === 0);
+  cov.innerHTML = (!pdf ? SAMPLE_COVER : titled ? '<div class="cover"><h1 class="long"></h1></div>' : '<canvas></canvas>') + '<div class="sh"></div><div class="rb"></div>';
+  if (titled) cov.querySelector('h1').textContent = bookTitle;
   els.push(cov); meta = [{b: -1, w: 0, s: 0, words: 0}]; pitems = [null];
   tp.forEach((t, i) => {
     const d = document.createElement('div'); d.className = 'pg rf';
@@ -533,7 +536,88 @@ async function looksScanned(doc) {
   return full >= Math.ceil(picks.length/2);
 }
 
-let lastScanned = false;
+let lastScanned = false, lastMarks = [];
+// The words under each highlight / underline saved in the PDF by another app, with its note
+async function readMarks(pg, tc) {
+  const out = [], anns = await pg.getAnnotations();
+  for (const a of anns) {
+    if (![9, 10, 11].includes(a.annotationType)) continue; // highlight, underline, squiggly
+    let q = a.quadPoints, qs = [];
+    if (q && q.length && typeof q[0] === 'number') { for (let i = 0; i + 7 < q.length; i += 8) { const xs = [q[i], q[i+2], q[i+4], q[i+6]], ys = [q[i+1], q[i+3], q[i+5], q[i+7]]; qs.push({x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys)}); } }
+    else if (q && q.length) for (const quad of q) { const xs = quad.map(c => c.x), ys = quad.map(c => c.y); qs.push({x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys)}); }
+    else if (a.rect) qs.push({x0: a.rect[0], y0: a.rect[1], x1: a.rect[2], y1: a.rect[3]});
+    const parts = [];
+    for (const it of tc.items) {
+      if (!it.str || !it.str.trim()) continue;
+      const sz = Math.hypot(it.transform[2], it.transform[3]) || it.height || 10, x = it.transform[4], y = it.transform[5], w = it.width || sz*it.str.length*.5, cy = y + sz*.35;
+      for (const b of qs) {
+        if (cy < b.y0 || cy > b.y1) continue;
+        const a0 = Math.max(x, b.x0), a1 = Math.min(x + w, b.x1); if (a1 - a0 < .5) continue;
+        const n = it.str.length, cw = w/n, s0 = Math.max(0, Math.round((a0 - x)/cw)), s1 = Math.min(n, Math.round((a1 - x)/cw));
+        if (s1 > s0) parts.push({y, x: a0, t: it.str.slice(s0, s1)});
+        break;
+      }
+    }
+    parts.sort((u, v) => Math.abs(u.y - v.y) > 2 ? v.y - u.y : u.x - v.x);
+    const text = parts.map(p => p.t).join(' ').normalize('NFKC').replace(/\s+/g, ' ').trim();
+    const note = (a.contentsObj && a.contentsObj.str) || (typeof a.contents === 'string' ? a.contents : '') || '';
+    if (text) out.push({text, note: note.trim()});
+  }
+  return out;
+}
+// Find a passage's words inside blocks [from..to] (ignores spaces, hyphens and punctuation)
+function findSpan(text, from, to) {
+  const keep = /[\p{L}\p{N}]/u; let S = ''; const map = [];
+  for (let i = Math.max(0, from); i <= Math.min(blocks.length - 1, to); i++) { const t = blocks[i].t; if (!t) continue; for (let k = 0; k < t.length; k++) if (keep.test(t[k])) { S += t[k].toLowerCase(); map.push([i, k]); } }
+  const q = [...text].filter(c => keep.test(c)).join('').toLowerCase(); if (q.length < 2) return null;
+  let at = S.indexOf(q), len = q.length;
+  if (at < 0 && q.length > 40) { const a = S.indexOf(q.slice(0, 20)), z = a >= 0 ? S.indexOf(q.slice(-20), a) : -1; if (a >= 0 && z >= 0) { at = a; len = z + 20 - a; } }
+  if (at < 0) return null;
+  const [b1, o1] = map[at], [b2, o2] = map[at + len - 1];
+  return {b1, o1, b2, o2: o2 + 1};
+}
+// If the text was laid out differently since a highlight was made, move it back onto its words
+function reanchor() {
+  let moved = false;
+  for (const h of hls) {
+    if (!blocks[h.b1] || !blocks[h.b2] || !h.text) continue;
+    const now = hlText(h).replace(/\s+/g, ' ').trim();
+    if (now === h.text.replace(/\s+/g, ' ').trim()) continue;
+    const f = findSpan(h.text, h.b1 - 40, h.b2 + 40) || findSpan(h.text, 0, blocks.length - 1);
+    if (f) { Object.assign(h, f); moved = true; }
+  }
+  if (moved) saveHl();
+}
+// Turn those into Paper highlights, by finding their words in the laid-out text (only once per book)
+function importMarks(marks) {
+  if (!marks || !marks.length || store.get(key + ':imp') === String(VER)) return;
+  hls = hls.filter(h => !h.imp); // read again from the PDF
+  const keep = /[\p{L}\p{N}]/u;
+  for (const m of marks) {
+    const idx = []; blocks.forEach((b, i) => { if (b.t && b.src === m.p) idx.push(i); });
+    if (!idx.length) continue;
+    if (idx[0] > 0 && blocks[idx[0] - 1].t) idx.unshift(idx[0] - 1);
+    let S = ''; const map = [];
+    for (const i of idx) { const t = blocks[i].t; for (let k = 0; k < t.length; k++) if (keep.test(t[k])) { S += t[k].toLowerCase(); map.push([i, k]); } }
+    const q = [...m.text].filter(c => keep.test(c)).join('').toLowerCase(); if (q.length < 2) continue;
+    let at = S.indexOf(q), len = q.length;
+    if (at < 0 && q.length > 40) { const a = S.indexOf(q.slice(0, 20)), z = a >= 0 ? S.indexOf(q.slice(-20), a) : -1; if (a >= 0 && z >= 0) { at = a; len = z + 20 - a; } }
+    if (at < 0) continue;
+    let [b1, o1] = map[at], [b2, o2] = map[at + len - 1]; o2++;
+    // snap the ends to whole words: a word counts when at least half of it is marked
+    const sp = c => !c || /\s/.test(c);
+    { const t = blocks[b1].t; let ws = o1, we = o1; while (ws > 0 && !sp(t[ws - 1])) ws--; while (we < t.length && !sp(t[we])) we++;
+      if (o1 > ws) { o1 = (we - o1)*2 >= we - ws ? ws : we; while (o1 < t.length && sp(t[o1])) o1++; } }
+    { const t = blocks[b2].t; let ws = o2, we = o2; while (ws > 0 && !sp(t[ws - 1])) ws--; while (we < t.length && !sp(t[we])) we++;
+      if (o2 < we && o2 > ws) { o2 = (o2 - ws)*2 >= we - ws ? we : ws; while (o2 > 0 && sp(t[o2 - 1])) o2--; } }
+    if (b1 === b2 && o2 <= o1) continue;
+    const h = {id: 'pdf' + b1 + '_' + o1, b1, o1, b2, o2, note: m.note || '', at: Date.now(), imp: 1};
+    h.text = hlText(h);
+    if (!hls.some(x => x.b1 === h.b1 && x.o1 === h.o1 && x.b2 === h.b2 && x.o2 === h.o2)) hls.push(h);
+  }
+  saveHl(); store.set(key + ':imp', String(VER));
+}
+
 // Is a word a real word, or junk from a bad scan reading (like "l~fO", "11111,h", "Kt>ny:i's")?
 function realWord(tok) {
   const t = tok.replace(/^[("'“‘\[]+|[.,;:!?)"'”’\]]+$/g, '');
@@ -557,8 +641,13 @@ async function extract(doc, prog) {
   const scanned = await looksScanned(doc).catch(() => false);
   lastScanned = scanned;
   const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true});
-  for (let p = 2; p <= N; p++) { // page 1 is shown as the cover picture
+  // page 1 is shown as the cover picture, unless it is a page full of text (like an article's first page)
+  let first = 2;
+  try { const p1 = await doc.getPage(1), t1 = await p1.getTextContent(); if (t1.items.reduce((a, it) => a + (it.str ? it.str.trim().length : 0), 0) > 300) first = 1; p1.cleanup(); } catch (e) {}
+  const marks = [];
+  for (let p = first; p <= N; p++) {
     const pg = await doc.getPage(p), v = pg.getViewport({scale: 1}), tc = await pg.getTextContent();
+    try { for (const m of await readMarks(pg, tc)) marks.push({p: p - 1, ...m}); } catch (e) {}
     const lines = [], boxes = []; let L = null;
     for (const it of tc.items) {
       if (!('str' in it) || !it.str.trim()) continue;
@@ -619,7 +708,7 @@ async function extract(doc, prog) {
       else { const keep = lines.filter((l, i) => !j[i].bad); lines.length = 0; lines.push(...keep); }
     }
     if (scanned && chars < 250) figs.push({box: {x0: 0, y0: 0, x1: 1, y1: 1}, top: v.height + 1, bot: -1, ar: v.height/v.width});
-    raw.push({p: p - 1, h: v.height, lines: figs.length ? lines.filter(l => l.t && !figs.some(f => l.y < f.top + 2 && l.y > f.bot - 2)) : lines.filter(l => l.t), figs});
+    raw.push({p: p - 1, h: v.height, w: v.width, lines: figs.length ? lines.filter(l => l.t && !figs.some(f => l.y < f.top + 2 && l.y > f.bot - 2)) : lines.filter(l => l.t), figs});
     pg.cleanup();
     prog(p/N); await tick();
   }
@@ -653,8 +742,14 @@ async function extract(doc, prog) {
     if (!ls.length) { figs.forEach(emitFig); continue; }
     const bodyL = ls.filter(l => Math.abs(l.size - bodySz) < bodySz*.15);
     const cnt = new Map(); for (const l of bodyL) { const k = Math.round(l.x0); cnt.set(k, (cnt.get(k) || 0) + 1); }
-    let left = Math.min(...ls.map(l => l.x0)), bc = 0; for (const [k, c] of cnt) if (c > bc) { bc = c; left = k; }
-    const right = bodyL.length ? Math.max(...bodyL.map(l => l.x1)) : Math.max(...ls.map(l => l.x1));
+    // columns: the most common line starts that are far apart (an indent is close to its column's start)
+    const cols = [];
+    for (const [k] of [...cnt.entries()].filter(e => e[1] >= 2).sort((a, b) => b[1] - a[1])) if (cols.every(c => Math.abs(c - k) > (pg.w || 600)*.22)) cols.push(k);
+    if (!cols.length) cols.push(Math.min(...ls.map(l => l.x0)));
+    cols.sort((a, b) => a - b);
+    const colOf = x => { let c = cols[0]; for (const k of cols) if (k <= x + 2) c = k; return c; };
+    const rightOf = new Map(), maxR = Math.max(...ls.map(l => l.x1));
+    for (const l of bodyL) { const c = colOf(l.x0); rightOf.set(c, Math.max(rightOf.get(c) || 0, l.x1)); }
     const gaps = []; for (let i = 1; i < bodyL.length; i++) { const g = bodyL[i-1].y - bodyL[i].y; if (g > 0 && g < bodySz*3) gaps.push(g); }
     gaps.sort((a, b) => a - b); const med = gaps.length ? gaps[gaps.length >> 1] : bodySz*1.3;
     ls.forEach((l, i) => {
@@ -666,17 +761,19 @@ async function extract(doc, prog) {
         prevBig = l; lastShort = true; return;
       }
       prevBig = null;
+      const left = colOf(l.x0), right = rightOf.get(left) || maxR;
       const indent = l.x0 - left > bodySz*.8;
       const bigGap = prev && prev.y - l.y > med*1.45;
       const fresh = !last || last.h || last.f || indent || bigGap || (lastShort && ends(last.t));
       if (fresh) { last = {t: l.t, src: pg.p, ni: !indent && !(last && !last.h && !last.f) ? 1 : 0}; out.push(last); }
-      else if (/[A-Za-z]-$/.test(last.t) && /^[a-z]/.test(l.t)) last.t = last.t.slice(0, -1) + l.t;
+      else if (/[A-Za-z][-\u2010\u2011]$/.test(last.t) && /^[a-z]/.test(l.t)) last.t = last.t.slice(0, -1) + l.t;
       else if (/[—–]$/.test(last.t)) last.t += l.t;
       else last.t += ' ' + l.t;
       lastShort = right - l.x1 > bodySz*2.5;
     });
     figs.forEach(emitFig);
   }
+  lastMarks = marks;
   return out.filter(b => b.f || b.t);
 }
 
@@ -893,17 +990,19 @@ async function openFile(file, cache) {
     const v = (await doc.getPage(1)).getViewport({scale: 1});
     const k = 'paper:' + file.name + ':' + file.size;
     store.set('paper:opening', k);
-    let words, chs, scanned = false;
-    if (cache && cache.ver === VER) { words = cache.blocks; chs = cache.chapters || []; scanned = !!cache.scanned; }
+    let words, chs, scanned = false, marks = [];
+    if (cache && cache.ver === VER) { words = cache.blocks; chs = cache.chapters || []; scanned = !!cache.scanned; marks = cache.marks || []; }
     else {
       words = await extract(doc, f => { if (my === openSeq) $('#loadt').textContent = `Reading the book… ${Math.round(f*100)}%`; });
-      chs = await findChapters(doc, words); scanned = lastScanned;
+      chs = await findChapters(doc, words); scanned = lastScanned; marks = lastMarks;
     }
     if (my !== openSeq) { doc.destroy(); return false; }
     if (pdf) pdf.destroy();
     pdf = doc; pdfAspect = v.width / v.height; crop = null;
     blocks = words || []; chapters = chs; key = k;
     bms = store.json(key + ':bm', []); hls = store.json(key + ':hl', []);
+    try { const md = await doc.getMetadata(); const t = md && md.info && md.info.Title; bookTitle = t && t.trim().length > 2 && t.length < 160 ? t.trim() : file.name.replace(/\.pdf$/i, ''); } catch (e) { bookTitle = file.name.replace(/\.pdf$/i, ''); }
+    if (words) { reanchor(); importMarks(marks); }
     $('#name').textContent = file.name;
     $$('.seg [data-v]').forEach(b => b.disabled = false);
     if (!words) { view = 'page'; $('#vnote').textContent = 'This PDF is a scan, so its words cannot be read out. It is shown as its original pages.'; $$('.seg [data-v=text]')[0].disabled = true; }
@@ -917,7 +1016,7 @@ async function openFile(file, cache) {
     if (my === openSeq) { opening = 0; $('#load').classList.remove('on', 'soft'); }
     store.set('paper:opening', '');
     poke();
-    shelve(file, doc, k, words, chs, cache, scanned).catch(() => {});
+    shelve(file, doc, k, words, chs, cache, scanned, marks).catch(() => {});
     ensureCrop();
     return true;
   } catch (e) {
@@ -932,7 +1031,7 @@ async function openFile(file, cache) {
 function flash(t) { $('#load').classList.remove('soft'); $('#load').classList.add('on'); $('#loadt').textContent = t; setTimeout(() => { if (!opening) $('#load').classList.remove('on'); }, 2800); }
 
 // Put the book on the shelf (with its words read out, so it opens fast next time)
-async function shelve(file, doc, k, words, chs, cache, scanned) {
+async function shelve(file, doc, k, words, chs, cache, scanned, marks) {
   const m = await idb.get('meta', k).catch(() => null);
   let cover = m && m.cover;
   if (!cover) {
@@ -943,8 +1042,8 @@ async function shelve(file, doc, k, words, chs, cache, scanned) {
   await idb.put('meta', {key: k, name: file.name, size: file.size, cover, last: Date.now()});
   if (!cache || cache.ver !== VER || !(cache.data instanceof ArrayBuffer)) {
     const data = cache && cache.data instanceof ArrayBuffer ? null : await file.arrayBuffer();
-    if (data) await idb.put('files', {key: k, name: file.name, data, blocks: words, chapters: chs, scanned, ver: VER});
-    else { const old = await idb.get('files', k); if (old) await idb.put('files', {...old, blocks: words, chapters: chs, scanned, ver: VER}); }
+    if (data) await idb.put('files', {key: k, name: file.name, data, blocks: words, chapters: chs, scanned, marks, ver: VER});
+    else { const old = await idb.get('files', k); if (old) await idb.put('files', {...old, blocks: words, chapters: chs, scanned, marks, ver: VER}); }
   }
 }
 async function openShelved(k) {
