@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="darkreader-lock">
-<meta name="paper-build" content="2026-12-15.1">
+<meta name="paper-build" content="2026-12-15.3">
 <meta name="color-scheme" content="only light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -114,7 +114,7 @@ button[aria-pressed=true] .fillme{fill:currentColor}
   <div class="row"><span>Paper</span><div class="seg" id="tones"><button data-t="#fbf8f1">White</button><button data-t="#f6f0e2">Book</button><button data-t="#ece0c4">Old</button><button data-t="night">Night</button></div></div>
   <div class="row"><label for="warm">Warm light</label><input type="range" id="warm" min="0" max="100" value="0"></div>
   <div class="row"><span>Page sound</span><div class="seg"><button id="snd" aria-pressed="true">On</button></div></div>
-  <p class="note">Paper version 2026-12-15.1</p>
+  <p class="note">Paper version 2026-12-15.3</p>
   <p class="note" id="vnote">Text view lays the words out fresh like an e-reader, with the book's charts in place. Page view shows the original PDF pages.</p>
 </div>
 
@@ -251,14 +251,14 @@ main{position:fixed;inset:0;display:grid;place-items:center;padding:env(safe-are
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="page-flip.js?v=2026-12-15.1"></script>
+<script src="page-flip.js?v=2026-12-15.3"></script>
 <script>
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const root = document.documentElement, body = document.body, book = $('#book'), sl = $('#sl'), sr = $('#sr'), mcol = $('#meas .col');
 const tick = () => new Promise(r => setTimeout(r));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const VER = 6; // version of the text reader; saved books read with an older version are read again
+const VER = 8; // version of the text reader; saved books read with an older version are read again
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const store = {
   get(k){try{return localStorage.getItem(k)}catch(e){return null}},
@@ -517,17 +517,23 @@ async function looksScanned(doc) {
 }
 
 let lastScanned = false;
-// share of words that look like real words (not junk like "l~fO" or "11111,h")
-function textQuality(lines) {
-  let ok = 0, all = 0;
-  for (const l of lines) for (const tok of l.t.split(' ')) {
-    const t = tok.replace(/^[("'“‘\[]+|[.,;:!?)"'”’\]]+$/g, '');
-    if (!t) continue;
-    all++;
-    if (t.split('-').every(p => !p || (/^([A-Z]?[a-z]+|[A-Z]+|\d+(st|nd|rd|th)?)$/.test(p) && !(/^[A-Za-z]{3,}$/.test(p) && !/[aeiouyAEIOUY]/.test(p))))) ok++;
-  }
-  return all ? ok/all : 1;
+// Is a word a real word, or junk from a bad scan reading (like "l~fO", "11111,h", "Kt>ny:i's")?
+function realWord(tok) {
+  const t = tok.replace(/^[("'“‘\[]+|[.,;:!?)"'”’\]]+$/g, '');
+  if (!t) return null;
+  return t.split('-').every(p => !p || (/^([A-Z]?[a-z]+(['’][a-z]+)?|[A-Z]+|\d+(st|nd|rd|th|s)?)$/.test(p) && !(/^[A-Za-z]{3,}$/.test(p) && !/[aeiouyAEIOUY]/.test(p))));
 }
+// For each line: is it in a stretch of junk? (looks at the line and 2 lines on each side)
+function junkLines(lines) {
+  const marks = lines.map(l => l.t.split(' ').map(realWord).filter(x => x !== null));
+  return lines.map((_, i) => {
+    let ok = 0, all = 0;
+    for (let k = Math.max(0, i - 2); k <= Math.min(lines.length - 1, i + 2); k++) for (const g of marks[k]) { all++; if (g) ok++; }
+    const own = marks[i], ownOk = own.filter(Boolean).length;
+    return {zone: all >= 8 && ok/all < .7, bad: own.length > 0 && ownOk/own.length < .5};
+  });
+}
+
 async function extract(doc, prog) {
   const N = doc.numPages, raw = [], sizes = new Map();
   // A scanned book is pictures of pages: don't look for charts in it (that would draw every big picture)
@@ -588,8 +594,13 @@ async function extract(doc, prog) {
     const cover = figs.reduce((a, f) => a + (f.box.y1 - f.box.y0), 0), chars = lines.reduce((a, l) => a + l.t.length, 0);
     if (cover > .5 && chars > 400) figs.length = 0;
     // in a scanned book, a page with few words is a photo page: show the whole page as a picture
-    // ...and a page whose hidden text is mostly junk (bad scan reading) is shown as the page itself
-    if (scanned && chars >= 250 && textQuality(lines) < .8) figs.push({box: {x0: 0, y0: 0, x1: 1, y1: 1}, top: v.height + 1, bot: -1, ar: v.height/v.width});
+    // ...a page with a stretch of junk text (bad scan reading) is shown as the page itself,
+    // and a few stray junk lines on an otherwise good page are dropped
+    if (scanned && chars >= 250) {
+      const j = junkLines(lines);
+      if (j.filter(x => x.zone).length >= 3) figs.push({box: {x0: 0, y0: 0, x1: 1, y1: 1}, top: v.height + 1, bot: -1, ar: v.height/v.width});
+      else { const keep = lines.filter((l, i) => !j[i].bad); lines.length = 0; lines.push(...keep); }
+    }
     if (scanned && chars < 250) figs.push({box: {x0: 0, y0: 0, x1: 1, y1: 1}, top: v.height + 1, bot: -1, ar: v.height/v.width});
     raw.push({p: p - 1, h: v.height, lines: figs.length ? lines.filter(l => l.t && !figs.some(f => l.y < f.top + 2 && l.y > f.bot - 2)) : lines.filter(l => l.t), figs});
     pg.cleanup();
@@ -606,6 +617,15 @@ async function extract(doc, prog) {
   const freq = new Map();
   for (const pg of raw) for (const l of pg.lines) if (edge(l, pg.h)) freq.set(norm(l.t), (freq.get(norm(l.t)) || 0) + 1);
   for (const pg of raw) pg.lines = pg.lines.filter(l => !(edge(l, pg.h) && (/^[#\s.\-–—ivxlc]*$/i.test(norm(l.t)) || freq.get(norm(l.t)) >= 3)));
+
+  // The book title printed at the top of every page, even when the scan reading spells it differently each time
+  const letters = t => t.toLowerCase().replace(/[^a-z]/g, '');
+  const pairs = t => { const m = new Map(); for (let i = 0; i < t.length - 1; i++) { const b = t.slice(i, i + 2); m.set(b, (m.get(b) || 0) + 1); } return m; };
+  const alike = (a, b) => { let x = 0, na = 0, nb = 0; for (const [k, v] of a) { na += v; const w = b.get(k); if (w) x += Math.min(v, w); } for (const v of b.values()) nb += v; return na + nb ? 2*x/(na + nb) : 0; };
+  const tops = []; for (const pg of raw) for (const l of pg.lines) if (l.y > pg.h*.8 && letters(l.t).length >= 8) tops.push(pairs(letters(l.t)));
+  let head = null, most = 0; const pool = tops.slice(0, 450);
+  for (let i = 0; i < pool.length; i += 3) { let c = 0; for (const b of pool) if (alike(pool[i], b) >= .6) c++; if (c > most) { most = c; head = pool[i]; } }
+  if (head && most >= 5) for (const pg of raw) pg.lines = pg.lines.filter(l => !(l.y > pg.h*.8 && letters(l.t).length >= 8 && alike(pairs(letters(l.t)), head) >= .55));
 
   // Rebuild headings, paragraphs and charts in reading order
   const out = []; let last = null, lastShort = false, prevBig = null;
