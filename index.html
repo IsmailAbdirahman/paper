@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="darkreader-lock">
-<meta name="paper-build" content="2026-12-14.5">
+<meta name="paper-build" content="2026-12-15.1">
 <meta name="color-scheme" content="only light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -114,7 +114,7 @@ button[aria-pressed=true] .fillme{fill:currentColor}
   <div class="row"><span>Paper</span><div class="seg" id="tones"><button data-t="#fbf8f1">White</button><button data-t="#f6f0e2">Book</button><button data-t="#ece0c4">Old</button><button data-t="night">Night</button></div></div>
   <div class="row"><label for="warm">Warm light</label><input type="range" id="warm" min="0" max="100" value="0"></div>
   <div class="row"><span>Page sound</span><div class="seg"><button id="snd" aria-pressed="true">On</button></div></div>
-  <p class="note">Paper version 2026-12-14.5</p>
+  <p class="note">Paper version 2026-12-15.1</p>
   <p class="note" id="vnote">Text view lays the words out fresh like an e-reader, with the book's charts in place. Page view shows the original PDF pages.</p>
 </div>
 
@@ -251,14 +251,14 @@ main{position:fixed;inset:0;display:grid;place-items:center;padding:env(safe-are
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="page-flip.js?v=2026-12-14.5"></script>
+<script src="page-flip.js?v=2026-12-15.1"></script>
 <script>
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const root = document.documentElement, body = document.body, book = $('#book'), sl = $('#sl'), sr = $('#sr'), mcol = $('#meas .col');
 const tick = () => new Promise(r => setTimeout(r));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const VER = 5; // version of the text reader; saved books read with an older version are read again
+const VER = 6; // version of the text reader; saved books read with an older version are read again
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const store = {
   get(k){try{return localStorage.getItem(k)}catch(e){return null}},
@@ -517,6 +517,17 @@ async function looksScanned(doc) {
 }
 
 let lastScanned = false;
+// share of words that look like real words (not junk like "l~fO" or "11111,h")
+function textQuality(lines) {
+  let ok = 0, all = 0;
+  for (const l of lines) for (const tok of l.t.split(' ')) {
+    const t = tok.replace(/^[("'“‘\[]+|[.,;:!?)"'”’\]]+$/g, '');
+    if (!t) continue;
+    all++;
+    if (t.split('-').every(p => !p || (/^([A-Z]?[a-z]+|[A-Z]+|\d+(st|nd|rd|th)?)$/.test(p) && !(/^[A-Za-z]{3,}$/.test(p) && !/[aeiouyAEIOUY]/.test(p))))) ok++;
+  }
+  return all ? ok/all : 1;
+}
 async function extract(doc, prog) {
   const N = doc.numPages, raw = [], sizes = new Map();
   // A scanned book is pictures of pages: don't look for charts in it (that would draw every big picture)
@@ -577,6 +588,8 @@ async function extract(doc, prog) {
     const cover = figs.reduce((a, f) => a + (f.box.y1 - f.box.y0), 0), chars = lines.reduce((a, l) => a + l.t.length, 0);
     if (cover > .5 && chars > 400) figs.length = 0;
     // in a scanned book, a page with few words is a photo page: show the whole page as a picture
+    // ...and a page whose hidden text is mostly junk (bad scan reading) is shown as the page itself
+    if (scanned && chars >= 250 && textQuality(lines) < .8) figs.push({box: {x0: 0, y0: 0, x1: 1, y1: 1}, top: v.height + 1, bot: -1, ar: v.height/v.width});
     if (scanned && chars < 250) figs.push({box: {x0: 0, y0: 0, x1: 1, y1: 1}, top: v.height + 1, bot: -1, ar: v.height/v.width});
     raw.push({p: p - 1, h: v.height, lines: figs.length ? lines.filter(l => l.t && !figs.some(f => l.y < f.top + 2 && l.y > f.bot - 2)) : lines.filter(l => l.t), figs});
     pg.cleanup();
