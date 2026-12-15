@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="darkreader-lock">
-<meta name="paper-build" content="2026-12-15.3">
+<meta name="paper-build" content="2026-12-15.4">
 <meta name="color-scheme" content="only light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -74,6 +74,7 @@ button[aria-pressed=true] .fillme{fill:currentColor}
 #hlbar span{overflow:hidden;text-overflow:ellipsis}
 #hlbar button{background:#1b120c;color:#ffd34d;border:0}
 .hl #hlbar{display:flex}
+#hlbar [hidden]{display:none}
 @media(max-width:620px){.hide-s{display:none!important}#seek{display:none}#name{display:none}#top .acts{gap:5px}#top .acts button{padding:0 10px}}
 </style>
 <header class="bar" id="top">
@@ -90,7 +91,7 @@ button[aria-pressed=true] .fillme{fill:currentColor}
 </header>
 <input type="file" id="file" accept="application/pdf,.pdf" hidden>
 <div id="tap" aria-hidden="true"></div>
-<div id="hlbar" role="status"><span id="hlmsg">Tap the first word</span><button id="hldone">Done</button></div>
+<div id="hlbar" role="status"><span id="hlmsg">Draw over the words</span><button id="hlnote" hidden>Add note</button><button id="hldone">Done</button></div>
 
 <style>
 #panel{position:fixed;z-index:25;right:calc(12px + env(safe-area-inset-right));top:calc(64px + env(safe-area-inset-top));width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 90px - env(safe-area-inset-top));padding:16px;border-radius:18px;background:rgba(24,15,9,.97);border:1px solid rgba(255,235,205,.16);box-shadow:0 18px 40px rgba(0,0,0,.45);display:grid;gap:13px;transition:opacity .3s}
@@ -114,7 +115,7 @@ button[aria-pressed=true] .fillme{fill:currentColor}
   <div class="row"><span>Paper</span><div class="seg" id="tones"><button data-t="#fbf8f1">White</button><button data-t="#f6f0e2">Book</button><button data-t="#ece0c4">Old</button><button data-t="night">Night</button></div></div>
   <div class="row"><label for="warm">Warm light</label><input type="range" id="warm" min="0" max="100" value="0"></div>
   <div class="row"><span>Page sound</span><div class="seg"><button id="snd" aria-pressed="true">On</button></div></div>
-  <p class="note">Paper version 2026-12-15.3</p>
+  <p class="note">Paper version 2026-12-15.4</p>
   <p class="note" id="vnote">Text view lays the words out fresh like an e-reader, with the book's charts in place. Page view shows the original PDF pages.</p>
 </div>
 
@@ -143,11 +144,13 @@ main{position:fixed;inset:0;display:grid;place-items:center;padding:env(safe-are
 .rf h3.big:first-child{margin-top:1.6em}
 .rf .fg{display:block;margin:.7em auto;position:relative}
 .rf .fg canvas{display:block;width:100%;height:100%;mix-blend-mode:multiply}
-.rf mark{background:rgba(255,205,0,.42);color:inherit;border-radius:2px}
-.rf mark.n{box-shadow:inset 0 -2px 0 rgba(217,71,43,.8)}
-.rf mark.tmp{background:rgba(255,190,0,.75)}
-.rf mark.fnd{background:rgba(255,130,0,.5)}
-.hl .rf .col{-webkit-user-select:text;user-select:text;cursor:text}
+.rf mark{color:inherit;background:linear-gradient(100deg,rgba(255,221,50,.08) 0,rgba(255,214,30,.62) .3em,rgba(255,218,40,.52) 45%,rgba(255,210,25,.6) calc(100% - .3em),rgba(255,221,50,.1) 100%) 0 62%/100% 80% no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:.35em .2em .4em .25em;mix-blend-mode:multiply}
+.rf mark.n{box-shadow:inset 0 -.12em 0 rgba(217,71,43,.75)}
+.rf mark.tmp{background-color:rgba(255,206,20,.35)}
+.rf mark.fnd{background:rgba(255,140,0,.45)}
+.hl .rf .col{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+main{transform-origin:0 0}
+.zoomed .stack{display:none}
 .rf .ft{position:absolute;left:var(--mx);right:var(--mx);bottom:calc(var(--mb)*.32);display:flex;justify-content:space-between;font:500 12px/1 Figtree,sans-serif;color:var(--ink);opacity:.55;font-variant-numeric:tabular-nums}
 .night{--paper:#1d1b18;--ink:#d8d0c0}
 .night .pg{background-image:none}
@@ -156,7 +159,7 @@ main{position:fixed;inset:0;display:grid;place-items:center;padding:env(safe-are
 .night .pg.--right .sh{background:linear-gradient(to right,rgba(0,0,0,.45),transparent 10%)}
 .night .--portrait .pg .sh{background:none}
 .night .stack{background:repeating-linear-gradient(to right,#3a352d 0 1px,#24201b 1px 2px)}
-.night .rf mark{background:rgba(190,140,0,.42)}
+.night .rf mark{mix-blend-mode:normal;background:linear-gradient(100deg,rgba(200,150,0,.1) 0,rgba(200,150,0,.45) .3em,rgba(200,150,0,.4) 50%,rgba(200,150,0,.45) calc(100% - .3em),rgba(200,150,0,.1) 100%) 0 62%/100% 80% no-repeat}
 #warm-ov{position:fixed;inset:0;z-index:12;pointer-events:none;background:#ff9636;mix-blend-mode:multiply;opacity:0}
 #meas{position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none}
 .cover{position:absolute;inset:0;background:var(--cloth) radial-gradient(ellipse at 35% 25%,rgba(255,255,255,.12),transparent 60%);color:#f4e6c8;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:12%}
@@ -251,7 +254,7 @@ main{position:fixed;inset:0;display:grid;place-items:center;padding:env(safe-are
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="page-flip.js?v=2026-12-15.3"></script>
+<script src="page-flip.js?v=2026-12-15.4"></script>
 <script>
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -310,7 +313,7 @@ const SAMPLE = [
   {t: 'Tap the right side of the page to go forward, and the left side to go back. On a phone, tap the top of the screen to show the buttons.'},
   {t: 'The list button shows the chapters, your bookmarks, your notes and search. The ribbon button bookmarks the page you are on. At the bottom of each page you see how many minutes are left in the chapter, worked out from how fast you read.'},
   {h: 1, big: 1, t: 'Marking what matters'},
-  {t: 'Press the pen button, tap the first word of a passage, then tap the last word. The passage turns yellow and you can add a note. All your notes are listed in one place, with a button to copy them.'},
+  {t: 'Press the pen button and draw over the words with your finger, like a highlighter pen. Tap a highlight to add a note. All your notes are listed in one place, with a button to copy them. Pinch with two fingers to zoom in on anything.'},
   {t: 'Press Aa for the text size, the font, line spacing, margins, night mode and warm light.'},
   {h: 1, big: 1, t: 'Your own books'},
   {t: 'Press the shelf button to add a PDF. Nothing is uploaded: the file stays on your device. Your books stay on the shelf, and each one opens where you stopped.'}
@@ -329,6 +332,7 @@ let font = FONTS[store.get('paper:font')] ? store.get('paper:font') : 'lit';
 let lh = LHS[store.get('paper:lh')] ? store.get('paper:lh') : 'n';
 let mg = MGS[store.get('paper:mg')] ? store.get('paper:mg') : 'm';
 let wps = +store.get('paper:wps') || 4, lastTurn = {i: -1, t: 0};
+let Z = {z: 1, x: 0, y: 0}, pinch = null, pan = null, lastTap = 0, zoomQ = 1, wheelT = 0;
 let hlMode = false, anchor = null, tmpMark = null, findMark = null;
 const textView = () => !pdf || view === 'text';
 const hasText = () => blocks && blocks.some(b => b.t);
@@ -748,6 +752,7 @@ function turned(i) {
   }
   lastTurn = {i, t: now};
   cur = i;
+  if (Z.z > 1) resetZoom();
   fillNear(i);
   let txt;
   if (textView()) {
@@ -790,7 +795,7 @@ function paint(i) {
   [0,1,2,-1,3,4,-2,5].forEach(o => { const j = i + o; if (j >= 0 && j < n) draw(j); });
   for (let j = 0; j < n; j++) if (done[j] && (j < i-4 || j > i+8)) { const cv = pages[j].querySelector('canvas'); if (cv) cv.width = cv.height = 0; done[j] = 0; }
 }
-const dpr = () => Math.min(window.devicePixelRatio || 1, 2) * 1.15;
+const dpr = () => Math.min(window.devicePixelRatio || 1, 2) * 1.15 * zoomQ;
 function draw(j) {
   const q = dpr(), want = Math.round(pW*q);
   if (done[j] >= want*.9) return;
@@ -1020,7 +1025,7 @@ function renderDrawer() {
     });
   } else if (tab === 'notes') {
     if (!textView()) return empty('Notes and highlights are shown in Text view. Switch to Text view to see them.');
-    if (!hls.length) return empty('No highlights yet. Press the pen button, tap the first word of a passage, then tap the last word.');
+    if (!hls.length) return empty('No highlights yet. Press the pen button and draw over the words with your finger.');
     const sorted = hls.slice().sort((a, c) => a.b1 - c.b1 || a.o1 - c.o1);
     sorted.forEach(h => {
       const it = el('button', 'it'); const i = hlPage(h);
@@ -1088,7 +1093,7 @@ function setHl(on, quiet) {
   if (on === hlMode) return;
   hlMode = on; anchor = null; tmpMark = null;
   body.classList.toggle('hl', on); $('#hlb').setAttribute('aria-pressed', on);
-  $('#hlmsg').textContent = 'Tap the first word';
+  $('#hlmsg').textContent = 'Draw over the words'; $('#hlnote').hidden = true;
   if (!quiet && pf) { build(cur); refreshNear(); }
 }
 $('#hlb').addEventListener('click', () => { if (!$('#hlb').disabled) { closeAll(); setHl(!hlMode); } });
@@ -1113,22 +1118,96 @@ function hlText(h) {
   for (let b = h.b1; b <= h.b2; b++) { const t = blocks[b].t; if (!t) continue; parts.push(t.slice(b === h.b1 ? h.o1 : 0, b === h.b2 ? h.o2 : t.length)); }
   return parts.join(' ');
 }
-book.addEventListener('click', e => {
-  if (!hlMode || !textView()) return;
+// Highlighter pen: press on a word and draw over the text; lift the finger to finish
+let stroke = null, strokeRaf = 0, noteT = 0;
+const spanOf = (a, z) => before(z.b, z.s, a.b, a.s) ? {b1: z.b, o1: z.s, b2: a.b, o2: a.e} : {b1: a.b, o1: a.s, b2: z.b, o2: z.e};
+const refreshVis = () => visible(cur).forEach(fillCol);
+book.addEventListener('pointerdown', e => {
+  if (!hlMode || !textView() || pinch || (e.pointerType === 'mouse' && e.button !== 0)) return;
   const p = caretAt(e.clientX, e.clientY); if (!p) return;
-  if (!anchor) {
-    const hit = hls.find(h => !before(p.b, p.o, h.b1, h.o1) && before(p.b, p.o, h.b2, h.o2));
-    if (hit) { openSheet(hit); return; }
-    anchor = p; tmpMark = {b1: p.b, o1: p.s, b2: p.b, o2: p.e, cls: 'tmp'};
-    $('#hlmsg').textContent = 'Now tap the last word'; refreshNear(); return;
-  }
-  let a = {b: anchor.b, o: anchor.s}, z = {b: p.b, o: p.e};
-  if (before(p.b, p.s, anchor.b, anchor.s)) { a = {b: p.b, o: p.s}; z = {b: anchor.b, o: anchor.e}; }
-  const h = {id: Date.now().toString(36), b1: a.b, o1: a.o, b2: z.b, o2: z.o, note: '', at: Date.now()};
-  h.text = hlText(h);
-  hls.push(h); saveHl(); anchor = null; tmpMark = null;
-  $('#hlmsg').textContent = 'Tap the first word'; refreshNear(); openSheet(h, true);
+  e.preventDefault();
+  stroke = {a: p, z: p, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false};
+  try { book.setPointerCapture(e.pointerId); } catch (er) {}
+  tmpMark = {b1: p.b, o1: p.s, b2: p.b, o2: p.e, cls: 'tmp'}; refreshVis();
 });
+book.addEventListener('pointermove', e => {
+  if (!stroke || e.pointerId !== stroke.id) return;
+  if (Math.hypot(e.clientX - stroke.x, e.clientY - stroke.y) > 6) stroke.moved = true;
+  const p = caretAt(e.clientX, e.clientY); if (!p) return;
+  stroke.z = p;
+  if (!strokeRaf) strokeRaf = requestAnimationFrame(() => { strokeRaf = 0; if (!stroke) return; tmpMark = {...spanOf(stroke.a, stroke.z), cls: 'tmp'}; refreshVis(); });
+});
+const endStroke = e => {
+  if (!stroke || e.pointerId !== stroke.id) return;
+  const st = stroke; stroke = null; tmpMark = null;
+  if (e.type === 'pointercancel') { refreshVis(); return; }
+  if (!st.moved) {
+    const hit = hls.find(h => !before(st.a.b, st.a.o, h.b1, h.o1) && before(st.a.b, st.a.o, h.b2, h.o2));
+    if (hit) { refreshVis(); openSheet(hit); return; }
+  }
+  const h = {id: Date.now().toString(36), ...spanOf(st.a, st.z), note: '', at: Date.now()};
+  h.text = hlText(h);
+  hls.push(h); saveHl(); refreshVis();
+  $('#hlmsg').textContent = 'Highlighted'; $('#hlnote').hidden = false; $('#hlnote').onclick = () => openSheet(h);
+  clearTimeout(noteT); noteT = setTimeout(() => { $('#hlmsg').textContent = 'Draw over the words'; $('#hlnote').hidden = true; }, 5000);
+};
+book.addEventListener('pointerup', endStroke);
+book.addEventListener('pointercancel', endStroke);
+
+// ---------- Pinch to zoom (two fingers), drag to move around, double-tap to go back ----------
+const mainEl = $('main');
+function applyZoom() { mainEl.style.transform = Z.z === 1 ? '' : `translate(${Z.x}px,${Z.y}px) scale(${Z.z})`; body.classList.toggle('zoomed', Z.z > 1); }
+function clampZoom() { const W = innerWidth, H = innerHeight; Z.x = Math.min(0, Math.max(W - W*Z.z, Z.x)); Z.y = Math.min(0, Math.max(H - H*Z.z, Z.y)); }
+function resetZoom() { if (Z.z === 1) return; Z = {z: 1, x: 0, y: 0}; applyZoom(); }
+function sharpen() { const q = Math.min(3, Z.z); if (q > zoomQ + .2) { zoomQ = q; done = done.map(() => 0); $$('.blk figure').forEach(f => f.dataset.d = 0); paint(cur); } }
+function stopFlipTouch() { try { if (!pf) return; pf.ui.touchPoint = null; if (pf.isUserTouch) { pf.isUserTouch = false; if (pf.isUserMove) { pf.isUserMove = false; pf.flipController.stopMove(); } } } catch (e) {} }
+function zoomAt(z, cx, cy) { const nz = Math.max(1, Math.min(5, z)), px = (cx - Z.x)/Z.z, py = (cy - Z.y)/Z.z; Z.z = nz; Z.x = cx - px*nz; Z.y = cy - py*nz; if (Z.z < 1.03) Z = {z: 1, x: 0, y: 0}; clampZoom(); applyZoom(); }
+const inBook = t => t && t.closest && t.closest('main');
+const mid = (a, b) => ({x: (a.clientX + b.clientX)/2, y: (a.clientY + b.clientY)/2});
+addEventListener('touchstart', e => {
+  if (!inBook(e.target)) return;
+  if (e.touches.length >= 2) {
+    const [a, b] = e.touches, m = mid(a, b);
+    pinch = {d0: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, z0: Z.z, px: (m.x - Z.x)/Z.z, py: (m.y - Z.y)/Z.z};
+    pan = null; stopFlipTouch();
+    if (stroke) { stroke = null; tmpMark = null; refreshVis(); }
+    e.preventDefault(); e.stopImmediatePropagation(); return;
+  }
+  if (Z.z > 1 && !hlMode) { const t = e.touches[0]; pan = {x: t.clientX, y: t.clientY, x0: Z.x, y0: Z.y, moved: false}; e.preventDefault(); e.stopImmediatePropagation(); }
+}, {capture: true, passive: false});
+addEventListener('touchmove', e => {
+  if (pinch && e.touches.length >= 2) {
+    const [a, b] = e.touches, m = mid(a, b), d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    Z.z = Math.max(1, Math.min(5, pinch.z0*d/pinch.d0)); Z.x = m.x - pinch.px*Z.z; Z.y = m.y - pinch.py*Z.z; clampZoom(); applyZoom();
+    e.preventDefault(); e.stopImmediatePropagation(); return;
+  }
+  if (pinch) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  if (pan) {
+    const t = e.touches[0]; if (Math.hypot(t.clientX - pan.x, t.clientY - pan.y) > 8) pan.moved = true;
+    Z.x = pan.x0 + t.clientX - pan.x; Z.y = pan.y0 + t.clientY - pan.y; clampZoom(); applyZoom();
+    e.preventDefault(); e.stopImmediatePropagation();
+  }
+}, {capture: true, passive: false});
+const touchEnd = e => {
+  if (pinch) {
+    if (e.touches.length < 2) { pinch = null; if (Z.z < 1.05) resetZoom(); else sharpen(); if (e.touches.length === 1 && Z.z > 1 && !hlMode) { const t = e.touches[0]; pan = {x: t.clientX, y: t.clientY, x0: Z.x, y0: Z.y, moved: true}; } }
+    if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation(); return;
+  }
+  if (pan && e.touches.length === 0) {
+    const now = Date.now();
+    if (!pan.moved) { if (now - lastTap < 320) resetZoom(); lastTap = now; }
+    pan = null; if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation();
+  }
+};
+addEventListener('touchend', touchEnd, {capture: true});
+addEventListener('touchcancel', touchEnd, {capture: true});
+// computer: pinch on the trackpad (or Ctrl + mouse wheel), drag to move, double-click to go back
+addEventListener('wheel', e => { if (!e.ctrlKey || !inBook(e.target)) return; e.preventDefault(); zoomAt(Z.z*Math.exp(-e.deltaY*.01), e.clientX, e.clientY); clearTimeout(wheelT); wheelT = setTimeout(sharpen, 300); }, {passive: false});
+addEventListener('mousedown', e => { if (Z.z > 1 && !hlMode && inBook(e.target)) { pan = {x: e.clientX, y: e.clientY, x0: Z.x, y0: Z.y, moved: false, mouse: true}; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+addEventListener('mousemove', e => { if (pan && pan.mouse) { Z.x = pan.x0 + e.clientX - pan.x; Z.y = pan.y0 + e.clientY - pan.y; clampZoom(); applyZoom(); e.stopImmediatePropagation(); } }, true);
+addEventListener('mouseup', e => { if (pan && pan.mouse) { pan = null; e.stopImmediatePropagation(); } }, true);
+addEventListener('dblclick', e => { if (Z.z > 1 && inBook(e.target)) resetZoom(); });
+
 let sheetH = null;
 function openSheet(h, fresh) {
   sheetH = h; $('#squote').textContent = h.text; $('#snote').value = h.note || '';
